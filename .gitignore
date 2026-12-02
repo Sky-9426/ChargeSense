@@ -2,6 +2,9 @@
 # Dataset and generated output
 datasets/
 results/
+# Keep hosted demo data tracked
+!data/
+!data/received_sessions.csv
 
 # Python cache
 __pycache__/

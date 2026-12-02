@@ -19,7 +19,20 @@ st.set_page_config(
 )
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CSV_FILE = os.path.join(BASE_DIR, "results", "received_sessions.csv")
+CSV_CANDIDATES = [
+    os.path.join(BASE_DIR, "results", "received_sessions.csv"),  # local MQTT output
+    os.path.join(BASE_DIR, "data", "received_sessions.csv"),     # hosted / demo dataset
+]
+
+
+def resolve_csv_file():
+    for path in CSV_CANDIDATES:
+        if os.path.exists(path) and os.path.getsize(path) > 0:
+            return path
+    return CSV_CANDIDATES[0]
+
+
+CSV_FILE = resolve_csv_file()
 
 INDIGO, TEAL, AMBER, PINK, BLUE, SLATE = "#6366f1", "#14b8a6", "#f59e0b", "#ec4899", "#3b82f6", "#64748b"
 PALETTE = [INDIGO, TEAL, AMBER, PINK, BLUE, "#8b5cf6", "#f97316", "#22c55e"]
@@ -214,14 +227,15 @@ def _read_csv(path, mtime):
 
 
 def load_data(realtime=False):
-    if not os.path.exists(CSV_FILE):
-        return None, "Waiting for MQTT charging records..."
+    csv_file = resolve_csv_file()
+    if not os.path.exists(csv_file):
+        return None, "Waiting for charging records..."
     try:
-        raw = _read_csv(CSV_FILE, os.path.getmtime(CSV_FILE))
+        raw = _read_csv(csv_file, os.path.getmtime(csv_file))
     except (pd.errors.EmptyDataError, pd.errors.ParserError, PermissionError, OSError):
         return None, "Data is being updated. Retrying shortly..."
     if raw.empty:
-        return None, "No charging records received yet."
+        return None, "No charging records available yet."
 
     df = raw.copy()
     for c in ["UserID", "ChargerID", "ChargerCompany", "ChargerType", "Duration", "Demand"]:
@@ -251,7 +265,11 @@ def load_data(realtime=False):
 
 st.sidebar.markdown("## 🔋 ChargeSense")
 st.sidebar.caption("Filter the data. Every chart updates instantly.")
-live = st.sidebar.toggle("Live auto-refresh", value=True)
+# Auto-refresh is useful for local MQTT replay; keep it off by default for hosted demos.
+_hosted = os.path.exists(os.path.join(BASE_DIR, "data", "received_sessions.csv")) and not os.path.exists(
+    os.path.join(BASE_DIR, "results", "received_sessions.csv")
+)
+live = st.sidebar.toggle("Live auto-refresh", value=not _hosted)
 refresh_s = st.sidebar.select_slider("Refresh interval (sec)", [2, 5, 10, 30], value=5, disabled=not live)
 time_basis = st.sidebar.radio(
     "Time basis", ["Original dates", "Real-time (newest = today)"],
