@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ChargeSense — EV Charging Demand Monitoring</title>
+  <meta name="description" content="IoT-based EV charging demand monitoring using Python, MQTT, Mosquitto, and Streamlit." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --ink: #07131f;
+      --fog: #d7e6ef;
+      --mint: #3ee0b0;
+      --volt: #9dff57;
+      --panel: rgba(8, 24, 38, 0.72);
+      --line: rgba(215, 230, 239, 0.16);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      color: var(--fog);
+      font-family: "Source Sans 3", sans-serif;
+      background: #041018;
+      overflow-x: hidden;
+    }
+
+    .sky {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      background:
+        radial-gradient(ellipse 70% 50% at 15% 10%, rgba(62, 224, 176, 0.22), transparent 55%),
+        radial-gradient(ellipse 55% 45% at 85% 0%, rgba(157, 255, 87, 0.12), transparent 50%),
+        linear-gradient(160deg, #03101a 0%, #0a2233 45%, #061722 100%);
+    }
+
+    .sky::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image: linear-gradient(rgba(215, 230, 239, 0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(215, 230, 239, 0.04) 1px, transparent 1px);
+      background-size: 64px 64px;
+      mask-image: radial-gradient(circle at center, black 20%, transparent 75%);
+      animation: drift 28s linear infinite;
+    }
+
+    @keyframes drift {
+      from { transform: translateY(0); }
+      to { transform: translateY(64px); }
+    }
+
+    @keyframes rise {
+      from { opacity: 0; transform: translateY(24px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(62, 224, 176, 0.45); }
+      70% { box-shadow: 0 0 0 14px rgba(62, 224, 176, 0); }
+    }
+
+    header {
+      width: min(1120px, calc(100% - 2rem));
+      margin: 0 auto;
+      padding: 1.25rem 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      animation: rise 0.7s ease both;
+    }
+
+    .mark {
+      font-family: Outfit, sans-serif;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      font-size: 1.15rem;
+      color: white;
+      text-decoration: none;
+    }
+
+    .mark span { color: var(--mint); }
+
+    nav a {
+      color: var(--fog);
+      text-decoration: none;
+      font-weight: 600;
+      margin-left: 1.25rem;
+      opacity: 0.85;
+    }
+
+    nav a:hover { opacity: 1; color: var(--mint); }
+
+    .hero {
+      width: min(1120px, calc(100% - 2rem));
+      margin: 0 auto;
+      min-height: calc(100vh - 5rem);
+      display: grid;
+      align-content: center;
+      gap: 1.5rem;
+      padding-bottom: 2rem;
+    }
+
+    .hero-copy {
+      max-width: 38rem;
+      animation: rise 0.8s 0.1s ease both;
+    }
+
+    .hero h1 {
+      margin: 0;
+      font-family: Outfit, sans-serif;
+      font-size: clamp(3rem, 9vw, 5.6rem);
+      line-height: 0.95;
+      letter-spacing: -0.05em;
+      color: white;
+    }
+
+    .hero h1 em {
+      font-style: normal;
+      background: linear-gradient(105deg, var(--mint), var(--volt));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .hero p {
+      margin: 1rem 0 0;
+      font-size: 1.15rem;
+      line-height: 1.55;
+      max-width: 34rem;
+      color: rgba(215, 230, 239, 0.86);
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.85rem;
+      margin-top: 1.5rem;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.85rem 1.25rem;
+      border-radius: 999px;
+      text-decoration: none;
+      font-weight: 700;
+      font-family: Outfit, sans-serif;
+      transition: transform 0.2s ease, background 0.2s ease;
+    }
+
+    .btn:hover { transform: translateY(-2px); }
+
+    .btn-primary {
+      background: linear-gradient(105deg, var(--mint), #7dff8c);
+      color: #041018;
+      animation: pulse 2.8s ease-out infinite;
+    }
+
+    .btn-ghost {
+      border: 1px solid var(--line);
+      color: white;
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .hero-visual {
+      margin-top: 0.5rem;
+      border-radius: 24px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45);
+      animation: rise 1s 0.2s ease both;
+    }
+
+    .hero-visual img {
+      display: block;
+      width: 100%;
+      height: auto;
+      vertical-align: middle;
+    }
+
+    section {
+      width: min(1120px, calc(100% - 2rem));
+      margin: 0 auto;
+      padding: 4.5rem 0;
+    }
+
+    section h2 {
+      margin: 0 0 0.6rem;
+      font-family: Outfit, sans-serif;
+      font-size: clamp(1.8rem, 4vw, 2.5rem);
+      letter-spacing: -0.03em;
+      color: white;
+    }
+
+    section .lead {
+      margin: 0 0 1.75rem;
+      max-width: 36rem;
+      color: rgba(215, 230, 239, 0.8);
+      font-size: 1.05rem;
+      line-height: 1.55;
+    }
+
+    .flow {
+      display: grid;
+      gap: 0.75rem;
+      font-family: Outfit, sans-serif;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .flow div {
+      padding: 1rem 1.2rem;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.03);
+    }
+
+    .gallery {
+      display: grid;
+      gap: 1rem;
+      grid-template-columns: 1fr;
+    }
+
+    @media (min-width: 800px) {
+      .gallery { grid-template-columns: 1fr 1fr; }
+      .gallery figure:first-child { grid-column: 1 / -1; }
+    }
+
+    figure {
+      margin: 0;
+      border-radius: 18px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      background: var(--panel);
+    }
+
+    figure img {
+      width: 100%;
+      display: block;
+      transition: transform 0.45s ease;
+    }
+
+    figure:hover img { transform: scale(1.03); }
+
+    figcaption {
+      padding: 0.85rem 1rem 1rem;
+      font-size: 0.95rem;
+      color: rgba(215, 230, 239, 0.78);
+    }
+
+    footer {
+      width: min(1120px, calc(100% - 2rem));
+      margin: 0 auto;
+      padding: 2rem 0 3rem;
+      border-top: 1px solid var(--line);
+      display: flex;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+      color: rgba(215, 230, 239, 0.65);
+    }
+
+    footer strong { color: white; }
+  </style>
+</head>
+<body>
+  <div class="sky" aria-hidden="true"></div>
+
+  <header>
+    <a class="mark" href="#">Charge<span>Sense</span></a>
+    <nav>
+      <a href="#how">How it works</a>
+      <a href="#gallery">Dashboard</a>
+      <a href="https://github.com/Sky-9426/ChargeSense">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero" style="padding-top: 1rem;">
+      <div class="hero-copy">
+        <h1>Charge<em>Sense</em></h1>
+        <p>IoT-style EV charging demand monitoring that replays historical sessions over MQTT and visualizes energy use in a live Streamlit dashboard.</p>
+        <div class="actions">
+          <a class="btn btn-primary" href="https://github.com/Sky-9426/ChargeSense">View repository</a>
+          <a class="btn btn-ghost" href="#gallery">See the dashboard</a>
+        </div>
+      </div>
+      <div class="hero-visual">
+        <img src="screenshots/01-dashboard-overview.png" alt="ChargeSense dashboard overview" />
+      </div>
+    </section>
+
+    <section id="how">
+      <h2>How the system flows</h2>
+      <p class="lead">Historical charging records move through an MQTT pipeline, land in CSV storage, and drive interactive analytics.</p>
+      <div class="flow">
+        <div>1 · Dataset replay through a Python publisher</div>
+        <div>2 · Mosquitto broker carries session messages</div>
+        <div>3 · Subscriber writes received_sessions.csv</div>
+        <div>4 · Streamlit + Plotly render demand analytics</div>
+      </div>
+    </section>
+
+    <section id="gallery">
+      <h2>Dashboard views</h2>
+      <p class="lead">Demand trends, location breakdowns, charger mix, and session quality — built for exploration, not future prediction.</p>
+      <div class="gallery">
+        <figure>
+          <img src="screenshots/02-demand-trend.png" alt="Daily demand trend" />
+          <figcaption>Daily demand trend and fast-charger share</figcaption>
+        </figure>
+        <figure>
+          <img src="screenshots/03-location-analysis.png" alt="Location demand analysis" />
+          <figcaption>Demand by location and charger type</figcaption>
+        </figure>
+        <figure>
+          <img src="screenshots/04-time-patterns.png" alt="Hourly and weekday patterns" />
+          <figcaption>Hourly and weekday charging patterns</figcaption>
+        </figure>
+        <figure>
+          <img src="screenshots/05-chargers-companies.png" alt="Charger and company analysis" />
+          <figcaption>Charger and company analysis</figcaption>
+        </figure>
+        <figure>
+          <img src="screenshots/06-session-duration.png" alt="Session duration analysis" />
+          <figcaption>Session duration and energy relationship</figcaption>
+        </figure>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div><strong>J Sri Sai Mahesh</strong> · Electronics and Communication Engineering · BVRIT</div>
+    <div>Hosted on GitHub Pages · <a href="https://github.com/Sky-9426/ChargeSense" style="color:var(--mint)">Sky-9426/ChargeSense</a></div>
+  </footer>
+</body>
+</html>
