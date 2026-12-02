@@ -140,7 +140,7 @@ The ChargeSense dashboard provides live updates as historical charging sessions 
 ## 📁 Project Structure
 
 ```text
-EV_Charging_Demand_Forecasting/
+ChargeSense/
 │
 ├── dashboard/
 │   └── app.py
@@ -179,7 +179,7 @@ EV_Charging_Demand_Forecasting/
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/Sky-9426/EV_Charging_Demand_Forecasting.git
+git clone https://github.com/Sky-9426/ChargeSense.git
 cd EV_Charging_Demand_Forecasting
 ```
 
